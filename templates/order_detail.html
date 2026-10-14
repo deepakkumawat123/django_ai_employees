@@ -210,7 +210,8 @@
     }
     .agent-message{
       background: #f3f4f6;
-      border-redius: 0 10px 10px 10px;
+      border-radius: 0 10px 10px 10px;
+      white-space: pre-line;
     }
     .customer-message{
       background-color: #050404;
@@ -320,14 +321,30 @@
           <span class="fw-semibold" style="font-size: 13px">Support Agent</span>  
         </div>
         <div id="chat-messages" class="chat-messages p-3 d-flex flex-column gap-2"> 
+          {% if conversation %}
+          <!-- print the previous message  -->
+          {% for msj in previous_messages %}
+             {% if msg.role == 'user' %}
+                <div class="customer-message p-2 px-3" style="font-size: 13px;max-width: 85%;">
+                  {{ msg.content }}
+                </div>
+              {% else %}
+                  <div class="agent-message p-2 px-3" style="font-size: 13px;max-width: 85%;">
+                  {{ msg.content }}
+                </div>
+              {% endif %}
+          {% endfor  %}
+          {% else %}
           <div class="agent-message p-2 px-3" style="font-size: 13px; max-width: 80%">
-             HI User, I'm Maya, How Can I help you with your order today? 
+             HI {{ request.user.first_name }}, I'm Maya, How Can I help you with your order today? 
           </div>
+          {% endif %}
         </div>
         <!-- chat futar -->
          <div class="card-footer d-flex">
             <input type="text" id="chat-input" class=" form-control form-control-sm" placeholder="Type your  message ">
             <button class="btn btn-dark btn-sm px-3" onclick="sendMessage()">Send</button>
+            
          </div>
 
       </div>
@@ -336,44 +353,212 @@
   </div>
 
 </div>
+```html
 <script>
-function showChat(){
-  document.getElementById("help-card").style.display ="none";
 
-  const chatBox = document.getElementById("chat-box");
-  chatBox.classList.add("visible")
-}
+    // Show typing indicator
+    function showTyping() {
+        const messages = document.getElementById("chat-messages");
 
-function appendMessage(text, type){
- const messages = document.getElementById("chat-messages");
- 
- const div = document.createElement("div");
- div.classList.add(type === "customer" ? "customer-message" : "agent-message");
- div.classList.add("p-2", "px-3");
- div.innerText = text;
+        // Prevent duplicate typing indicators
+        if (document.getElementById("typing-indicator")) {
+            return;
+        }
 
- messages.appendChild(div);
+        messages.insertAdjacentHTML("beforeend", `
+            <div id="typing-indicator"
+                 class="agent-message p-2 px-3"
+                 style="font-size:13px; max-width:85%;">
+                Typing...
+            </div>
+        `);
 
-}
- function sendMessage(){
-     const input = document.getElementById("chat-input");
-     const message = input.value.trim();
-
-     if(!message) return;
-
-    appendMessage(message, "customer")
-
-    input.value = "";
-
-
-  }
-  // send message on Enter key 
- document.getElementById("chat-input").addEventListener("keydown", function(e) {
-    if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        sendMessage();
+        messages.scrollTop = messages.scrollHeight;
     }
-});
+
+
+    // Hide typing indicator
+    function hideTyping() {
+        const indicator = document.getElementById("typing-indicator");
+
+        if (indicator) {
+            indicator.remove();
+        }
+    }
+
+
+    // Open chat box
+    function showChat() {
+
+        const helpCard = document.getElementById("help-card");
+        const chatBox = document.getElementById("chat-box");
+
+        if (helpCard) {
+            helpCard.style.display = "none";
+        }
+
+        if (chatBox) {
+            chatBox.classList.add("visible");
+        }
+
+        // Automatically focus input
+        const input = document.getElementById("chat-input");
+
+        if (input) {
+            input.focus();
+        }
+    }
+
+
+    // Add message to chat
+    function appendMessage(text, type) {
+
+        const messages = document.getElementById("chat-messages");
+
+        const div = document.createElement("div");
+
+        if (type === "customer") {
+            div.classList.add("customer-message");
+        } else {
+            div.classList.add("agent-message");
+        }
+
+        div.classList.add("p-2", "px-3");
+
+        div.style.fontSize = "13px";
+        div.style.maxWidth = "80%";
+
+        div.innerText = text;
+
+        messages.appendChild(div);
+
+        // Scroll to latest message
+        messages.scrollTop = messages.scrollHeight;
+    }
+
+
+    // Send message
+    async function sendMessage() {
+
+        const input = document.getElementById("chat-input");
+
+        if (!input) {
+            console.error("Chat input not found.");
+            return;
+        }
+
+        const message = input.value.trim();
+
+        // Do nothing if message is empty
+        if (!message) {
+            return;
+        }
+
+        // Show customer message
+        appendMessage(message, "customer");
+
+        // Clear input
+        input.value = "";
+
+        // Disable input while waiting
+        input.disabled = true;
+
+        // Show typing after 1 second
+        const typingTimeout = setTimeout(function () {
+            showTyping();
+        }, 1000);
+
+
+        try {
+
+            const response = await fetch("/support/chat/{{ order.id }}/", {
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": "{{ csrf_token }}"
+                },
+
+                body: JSON.stringify({
+                    message: message
+                })
+            });
+
+
+            // Check HTTP response
+            if (!response.ok) {
+                throw new Error(
+                    "Server returned " + response.status
+                );
+            }
+
+
+            const data = await response.json();
+
+            // Hide typing
+            hideTyping();
+
+            // Show AI response
+            if (data.reply) {
+                appendMessage(data.reply, "agent");
+            } else {
+                appendMessage(
+                    "Sorry, I could not understand the response.",
+                    "agent"
+                );
+            }
+
+
+        } catch (error) {
+
+            console.error("Chat Error:", error);
+
+            hideTyping();
+
+            appendMessage(
+                "Sorry, something went wrong. Please try again.",
+                "agent"
+            );
+
+        } finally {
+
+            // Stop typing timer
+            clearTimeout(typingTimeout);
+
+            // Make sure typing indicator is removed
+            hideTyping();
+
+            // Enable input again
+            input.disabled = false;
+
+            // Focus input
+            input.focus();
+        }
+    }
+
+
+    // Send message when pressing Enter
+    document.addEventListener("DOMContentLoaded", function () {
+
+        const input = document.getElementById("chat-input");
+
+        if (input) {
+
+            input.addEventListener("keydown", function (e) {
+
+                if (e.key === "Enter" && !e.shiftKey) {
+
+                    e.preventDefault();
+
+                    sendMessage();
+                }
+
+            });
+
+        }
+
+    });
+
 </script>
 </body>
 </html>  

@@ -24,6 +24,7 @@ urlpatterns = [
     path('logout/', auth_views.LogoutView.as_view(next_page='login'), name='logout'),
    
     path('admin/', admin.site.urls),
-    path('orders/',include('orders.urls')),   
+    path('orders/',include('orders.urls')),  
+    path('support/', include('support.urls')), 
 
 ]      
