@@ -259,15 +259,18 @@ Context: This conversation is about Order #{order_id}, user: {user_id}
 
                 if block.type == "tool_use":
 
-                    print("tool call ==> ", block.name)
-                    print("tool input ==> ", block.input)
+                    AgentLog.objects.create(conversation=conv, event_type="tool_call", message=f"Calling tool {block.name} with {block.input}")
 
+                    
                     # Execute Python tool
                     result = execute_tool(
                         block.name,
                         block.input,
                         conversation_id
                     )
+                    # log tool result 
+                    AgentLog.objects.create(conversation=conv, event_type="tool_result", message=f"{block.name} returned: {str(result)[:200]}")
+                   
                     print('executing tool==>',block.name)
                     print('block.input==>',block.input)
 
@@ -292,6 +295,7 @@ Context: This conversation is about Order #{order_id}, user: {user_id}
 
                     
         else:
+                AgentLog.objects.create(conversation=conv, event_type="final", message=final_reply)
                 # Return the actual text block, not the thinking block
                 for block in response.content:
                     if block.type == "text":
@@ -302,11 +306,15 @@ Context: This conversation is about Order #{order_id}, user: {user_id}
 
 
 def run_manager_agent(case_summary, conversation_id=None):
+    conv = Conversation.objects.get(id=conversation_id)
+    AgentLog.objects.create(conversation=conv, event_type="manager", message=f"Case received for review: {case_summary[:200]}")
+   
     response = client.messages.create(
         model=anthropic_model,
         max_tokens=1024,
         system=MANAGER_SYSTEM_PROMPT,
         tools=MANAGER_TOOLS,
+        
         messages=[
             {
                 "role": "user",
@@ -323,6 +331,11 @@ def run_manager_agent(case_summary, conversation_id=None):
     return "The manager could not provide a decision. Please contact the support team."
 
 def run_risk_agent(user_id, conversation_id):
+    # log  assessment stared 
+    conv = Conversation.objects.get(id=conversation_id)
+      # log assessment started
+    AgentLog.objects.create(conversation=conv, event_type="risk", message=f"Starting fraud assessment for user {user_id}")
+  
     risk_messages = [
         {"role": "user", "content": f"Please assess the fraud risk for user ID {user_id}. User your tool to get their profile and return a verdict."}
     ]
@@ -340,9 +353,12 @@ def run_risk_agent(user_id, conversation_id):
             tool_result = []
             for block in response.content:
                 if block.type == "tool_use":
+                      # log assessment started
+                    AgentLog.objects.create(conversation=conv, event_type="risk", message=f"Calling {block.name} to get customer risk profile...")
+
                     print("risk tool call==>",block.name)
                     print("risk tool result==>", result)
-
+                    result = execute_tool(block.name,block.input,conversation_id)
                     tool_result.append({
                         "type": "tool_result",
                         "tool_use_id": block.id,
@@ -358,4 +374,7 @@ def run_risk_agent(user_id, conversation_id):
                 "content": tool_result
             })
         else:
-            return response.content[0].text
+            verdict = response.content[0].text
+            AgentLog.objects.create(conversation=conv, event_type="risk", message=f"Verdict: {verdict[:200]}")
+           
+            return verdict
