@@ -57,3 +57,11 @@ class AgentLog(models.Model):
 
     def __str__(self):
         return f"[{self.event_type}] - {self.message[:40]}"
+    
+    @property
+    def manager_involved(self):
+        return self.agentlogs.filter(event_type="manager").exists()
+
+    @property
+    def risk_assessed(self):
+        return self.agentlogs.filter(event_type="risk").exists()    
