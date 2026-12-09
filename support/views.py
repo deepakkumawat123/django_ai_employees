@@ -9,36 +9,76 @@ from .models import Conversation, Message
 
 from orders.models import Order
 from django.contrib.admin.views.decorators import staff_member_required
-from .langchain_agents import run_support_agent_langchain
-
+from .agents import run_support_agent
 
 
 def chat(request, order_id):
     if request.method == 'POST':
-        data = json.loads(request.body)
-        user_message = data.get("message")
+        try:
+            data = json.loads(request.body)
+            user_message = data.get("message", "").strip()
 
-        if not user_message:
-            return JsonResponse({"error": "Empty message"}, status=400)
-        
-        order = get_object_or_404(Order, id=order_id, user=request.user)
+            if not user_message:
+                return JsonResponse(
+                    {"error": "Empty message"},
+                    status=400
+                )
 
-        conversation, created = Conversation.objects.get_or_create(user=request.user, order=order)
+            order = get_object_or_404(
+                Order,
+                id=order_id,
+                user=request.user
+            )
 
-        Message.objects.create(conversation=conversation, role="user", content=user_message)
+            conversation, created = Conversation.objects.get_or_create(
+                user=request.user,
+                order=order
+            )
 
-        event = {"type": "user_message", "message": user_message, "name": request.user.first_name}
-        publish(conversation.id, event)
+            Message.objects.create(
+                conversation=conversation,
+                role="user",
+                content=user_message
+            )
 
-        # send user message and conversation to LLM
-        # reply = run_support_agent(user_message, conversation.id, order.id, request.user.id)
+            event = {
+                "type": "user_message",
+                "message": user_message,
+                "name": request.user.first_name
+            }
 
-        reply = run_support_agent_langchain(user_message, conversation.id, order.id, request.user.id)
-        # store the LLM reply
-        Message.objects.create(conversation=conversation, role="assistant", content=reply)
-        
-        # time.sleep(5)
-        return JsonResponse({"reply": reply})
+            publish(conversation.id, event)
+
+            # Send user message to AI Support Agent
+            reply = run_support_agent(
+                user_message,
+                conversation.id,
+                order.id,
+                request.user.id
+            )
+
+            # Store AI response
+            Message.objects.create(
+                conversation=conversation,
+                role="assistant",
+                content=reply
+            )
+
+            return JsonResponse({"reply": reply})
+
+        except Exception:
+            import logging
+            logging.exception("AI Support Chat Error")
+
+            return JsonResponse({
+                "error": "Something went wrong while processing your message."
+            }, status=500)
+
+    return JsonResponse(
+        {"error": "Only POST requests are allowed"},
+        status=405
+    )
+
     
 
 @staff_member_required

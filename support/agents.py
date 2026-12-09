@@ -414,11 +414,3 @@ def run_risk_agent(user_id, conversation_id):
                 "role": "user",
                 "content": tool_result
             })
-        else:
-            verdict = response.content[0].text
-
-            event = {"type": "risk", "message": f"Verdict: {verdict[:200]}"}
-            publish(conversation_id, event)
-            
-            AgentLog.objects.create(conversation=conv, event_type="risk", message=f"Verdict: {verdict[:200]}")
-            return verdict
