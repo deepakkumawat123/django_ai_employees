@@ -152,10 +152,10 @@ LOGIN_REDIRECT_URL = 'main_dashboard'
 LOGOUT_REDIRECT_URL = '/login/'
 LOGIN_URL = '/login'
 
-ANTHROPIC_API_KEY=config("ANTHROPIC_API_KEY")
-ANTHROPIC_MODEL=config("ANTHROPIC_MODEL")
+ANTHROPIC_API_KEY = config("ANTHROPIC_API_KEY", default="")
+ANTHROPIC_MODEL = config("ANTHROPIC_MODEL", default="")
 
-GEMINI_API_KEY = config("GEMINI_API_KEY")
+GEMINI_API_KEY = config("GEMINI_API_KEY", default="")
 GEMINI_MODEL = config("GEMINI_MODEL", default="gemini-2.5-flash")
 
 
