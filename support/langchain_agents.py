@@ -1,3 +1,4 @@
+
 from django.conf import settings
 from langchain.tools import tool
 from langchain_ollama import ChatOllama
@@ -14,9 +15,8 @@ from langgraph.checkpoint.memory import InMemorySaver
 from .models import Conversation, AgentLog
 from langchain.agents.middleware import wrap_tool_call
 from .event_queue import publish, DONE
+import re
 
-# Initialize Anthropic client
-# Initialize Gemini client
 llm = ChatOllama(
     model="qwen2.5:3b",
     temperature=0.3,
@@ -27,75 +27,131 @@ SUPPORT_TOOLS = [
     check_delivery_status,
     search_knowledge_base,
 ]
-print("MODEL:", llm.model)
-print("TOOLS BINDING TEST:", llm.bind_tools(SUPPORT_TOOLS).kwargs)
 
 checkpointer = InMemorySaver()
 
 
-
 def run_support_agent_langchain(user_message, conversation_id, order_id, user_id):
     conv = Conversation.objects.get(id=conversation_id)
-    
+
+    order_details = get_order_details.invoke({
+        "order_id": order_id
+    })
+
+    @tool
+    def get_current_order_details() -> dict:
+        """Get details of the current customer's order. Never ask for order ID."""
+        return order_details
+
     @tool
     def get_refund_history() -> dict:
         """Check refund history using the logged-in customer's ID."""
-        return get_refund_history_tool.invoke({"user_id": user_id})
+        return get_refund_history_tool.invoke({
+            "user_id": user_id
+        })
 
-    
     @tool
     def escalate_to_manager(case_summary: str) -> dict:
-        """Escalate the customer's complaint to the manager. The logged-in customer ID is supplied automatically."""
+        """Escalate the customer's complaint to the manager."""
         manager_summary = (
-        f"Customer User ID: {user_id}\n"
-        f"Order ID: {order_id}\n"
-        f"Customer Complaint: {case_summary}"
+            f"Customer User ID: {user_id}\n"
+            f"Order ID: {order_id}\n"
+            f"Customer Complaint: {case_summary}"
         )
 
         return run_manager_agent_langchain(
-        manager_summary,
-        conversation_id
+            manager_summary,
+            conversation_id,
+            user_id
         )
-    
 
-    config = {"configurable": {"thread_id": str(conversation_id)}}
+    config = {
+        "configurable": {
+            "thread_id": str(conversation_id)
+        }
+    }
 
-    contextual_message = f"[Context: This conversation is about Order #{order_id}, user: {user_id}] {user_message}"
+    contextual_message = f"""
+CURRENT CUSTOMER CONTEXT:
+User ID: {user_id}
+Current Order ID: {order_id}
+
+For refund requests, use the current Order ID {order_id}.
+Never ask the customer for it.
+
+CURRENT ORDER DETAILS FROM DATABASE:
+{order_details}
+
+CUSTOMER MESSAGE:
+{user_message}
+
+IMPORTANT:
+- You already have the customer's Order ID.
+- Never ask the customer to provide their Order ID.
+- Answer tracking questions using supplied order details.
+- Use get_current_order_details when needed.
+- If the customer needs manager escalation, ACTUALLY CALL
+  the escalate_to_manager tool. Never write the tool call
+  as plain text in your response.
+"""
 
     @wrap_tool_call
     def log_tool_calls_middleware(request, handler):
-        # Before tool execution
-        print("About to call a tool")
         tool_name = request.tool_call["name"]
         tool_args = request.tool_call["args"]
 
-        event = {"type": "tool_call", "message": f"Calling tool {tool_name} with {tool_args}"}
+        event = {
+            "type": "tool_call",
+            "message": f"Calling tool {tool_name} with {tool_args}"
+        }
         publish(conversation_id, event)
-        # log tool call
-        AgentLog.objects.create(conversation=conv, event_type="tool_call", message=f"Calling tool {tool_name} with {tool_args}")
 
-        result = handler(request) # this is where the tools are being executed
+        AgentLog.objects.create(
+            conversation=conv,
+            event_type="tool_call",
+            message=f"Calling tool {tool_name} with {tool_args}"
+        )
 
-        # After tool execution
-        print("Tool call finished")
+        result = handler(request)
 
-        event = {"type": "tool_result", "message": f"{tool_name} returned: {str(result.content)[:200]}"}
+        event = {
+            "type": "tool_result",
+            "message": f"{tool_name} returned: {str(result.content)[:200]}"
+        }
         publish(conversation_id, event)
-        # log tool result
-        AgentLog.objects.create(conversation=conv, event_type="tool_result", message=f"{tool_name} returned: {str(result.content)[:200]}")
+
+        AgentLog.objects.create(
+            conversation=conv,
+            event_type="tool_result",
+            message=f"{tool_name} returned: {str(result.content)[:200]}"
+        )
+
         return result
 
     support_agent = create_agent(
         model=llm,
-        tools=SUPPORT_TOOLS + [get_refund_history, escalate_to_manager],
+        tools=[
+            get_current_order_details,
+            check_delivery_status,
+            search_knowledge_base,
+            get_refund_history,
+            escalate_to_manager
+        ],
         system_prompt=SUPPORT_SYSTEM_PROMPT,
         checkpointer=checkpointer,
         middleware=[log_tool_calls_middleware]
     )
 
     result = support_agent.invoke(
-        {"messages": [{"role": "user", "content": contextual_message}]},
-        config=config,
+        {
+            "messages": [
+                {
+                    "role": "user",
+                    "content": contextual_message
+                }
+            ]
+        },
+        config=config
     )
 
     content = result["messages"][-1].content
@@ -109,7 +165,10 @@ def run_support_agent_langchain(user_message, conversation_id, order_id, user_id
             if isinstance(block, dict) and block.get("type") == "text"
         )
 
-    event = {"type": "final", "message": final_reply}
+    event = {
+        "type": "final",
+        "message": final_reply
+    }
     publish(conversation_id, event)
 
     AgentLog.objects.create(
@@ -119,100 +178,23 @@ def run_support_agent_langchain(user_message, conversation_id, order_id, user_id
     )
 
     publish(conversation_id, DONE)
+
     print("Running LangChain implementation")
 
     return final_reply
 
 
-def run_manager_agent_langchain(case_summary, conversation_id):
-    conv = Conversation.objects.get(id=conversation_id)
-
-    @tool
-    def assess_fraud_risk(user_id: int) -> dict:
-        """Consult the risk agent to assess fraud risk for a customer. Use this when refund request looks suspicious or customer has multiple refund requests. Pass the user_id to get a risk verdict."""
-        return run_risk_agent_langchain(user_id, conversation_id)
-
-    event = {"type": "manager", "message": f"Case received for review: {case_summary[:200]}"}
-    publish(conversation_id, event)
-    
-    AgentLog.objects.create(conversation=conv, event_type="manager", message=f"Case received for review: {case_summary[:200]}")
-
-    # middleware
-    @wrap_tool_call
-    def log_manager_tool_calls_middleware(request, handler):
-        # before executing the tool
-        event = {"type": "manager", "message": "Consulting risk agent for fraud assessment..."}
-        publish(conversation_id, event)
-        # log consulting risk agent
-        AgentLog.objects.create(conversation=conv, event_type="manager", message="Consulting risk agent for fraud assessment...")
-
-        result = handler(request) # tool will be executed here
-        # after executing the tool
-        return result
-
-    manager_agent = create_agent(
-        model=llm,
-        system_prompt=MANAGER_SYSTEM_PROMPT,
-        tools=[assess_fraud_risk],
-        middleware=[log_manager_tool_calls_middleware]
-    )
-
-    result = manager_agent.invoke({
-        "messages": [{"role": "user", "content": case_summary}]
-    })
-
-    decision = result["messages"][-1].content
-    event = {"type": "manager", "message": f"Decision: {decision[:200]}"}
-    publish(conversation_id, event)
-
-    AgentLog.objects.create(conversation=conv, event_type="manager", message=f"Decision: {decision[:200]}")
-    return decision
-
-
 def run_risk_agent_langchain(user_id, conversation_id):
     conv = Conversation.objects.get(id=conversation_id)
 
-    @tool
-    def get_refund_history() -> dict:
-        """Check the refund history of the currently logged-in customer."""
-        return get_refund_history_tool.invoke({"user_id": user_id})
-
-    event = {
-        "type": "risk",
-        "message": f"Starting fraud assessment for user {user_id}"
-    }
-    publish(conversation_id, event)
-
-    AgentLog.objects.create(
-        conversation=conv,
-        event_type="risk",
-        message=f"Starting fraud assessment for user {user_id}"
-    )
-
-    @wrap_tool_call
-    def log_risk_tool_calls_middleware(request, handler):
-        tool_name = request.tool_call["name"]
-
-        event = {
-            "type": "risk",
-            "message": f"Calling {tool_name} to get customer risk profile..."
-        }
-        publish(conversation_id, event)
-
-        AgentLog.objects.create(
-            conversation=conv,
-            event_type="risk",
-            message=f"Calling {tool_name} to get customer risk profile..."
-        )
-
-        result = handler(request)
-        return result
+    risk_profile = get_customer_risk_profile.invoke({
+        "user_id": user_id
+    })
 
     risk_agent = create_agent(
         model=llm,
-        system_prompt=RISK_SYSTEM_PROMPT,
         tools=[get_customer_risk_profile],
-        middleware=[log_risk_tool_calls_middleware]
+        system_prompt=RISK_SYSTEM_PROMPT
     )
 
     result = risk_agent.invoke({
@@ -220,42 +202,88 @@ def run_risk_agent_langchain(user_id, conversation_id):
             {
                 "role": "user",
                 "content": (
-                    f"Please assess the fraud risk for user ID {user_id}. "
-                    "Use your tool to get their profile and return a verdict."
+                    f"Assess the customer risk using this database profile:\n"
+                    f"{risk_profile}\n\n"
+                    "First write exactly one classification in this format:\n"
+                    "RISK LEVEL: LOW\n"
+                    "or RISK LEVEL: MEDIUM\n"
+                    "or RISK LEVEL: HIGH\n"
+                    "Then briefly explain the reason. The classification "
+                    "must be consistent with your explanation."
                 )
             }
         ]
     })
 
-    verdict = result["messages"][-1].content
+    risk_reply = result["messages"][-1].content
 
-    # Identify risk category
-    verdict_upper = verdict.upper()
+    if not isinstance(risk_reply, str):
+        risk_reply = str(risk_reply)
 
-    if "HIGH" in verdict_upper:
-        risk_level = "high"
-    elif "MEDIUM" in verdict_upper:
-        risk_level = "medium"
-    elif "LOW" in verdict_upper:
-        risk_level = "low"
+    # Extract only the explicit risk classification
+    match = re.search(
+        r"RISK LEVEL\s*:\s*(LOW|MEDIUM|HIGH)\b",
+        risk_reply,
+        re.IGNORECASE
+    )
+
+    if match:
+        risk_level = match.group(1).lower()
     else:
         risk_level = None
 
-    # Save final risk assessment
     AgentLog.objects.create(
         conversation=conv,
         event_type="risk",
-        message=f"Verdict: {verdict[:200]}",
+        message=risk_reply,
         risk_level=risk_level
     )
 
-    event = {
-        "type": "risk",
-        "message": f"Verdict: {verdict[:200]}"
+    return {
+        "risk_level": risk_level,
+        "assessment": risk_reply,
+        "profile": risk_profile
     }
-    publish(conversation_id, event)
 
-    print("Risk Level:", risk_level)
-    print("Verdict:", verdict)
 
-    return verdict
+def run_manager_agent_langchain(case_summary, conversation_id, user_id):
+    conv = Conversation.objects.get(id=conversation_id)
+
+    risk_result = run_risk_agent_langchain(
+        user_id,
+        conversation_id
+    )
+
+    manager_prompt = f"""
+You are the CoolBreeze AC Manager Agent.
+
+Customer complaint:
+{case_summary}
+
+Customer risk assessment:
+{risk_result}
+
+Review the complaint and risk assessment.
+Provide a short manager decision.
+Do not invent any customer or order information.
+"""
+
+    result = llm.invoke(
+        [
+            ("system", MANAGER_SYSTEM_PROMPT),
+            ("human", manager_prompt)
+        ]
+    )
+
+    manager_reply = result.content
+
+    AgentLog.objects.create(
+        conversation=conv,
+        event_type="manager",
+        message=manager_reply
+    )
+
+    return {
+        "manager_decision": manager_reply,
+        "risk_assessment": risk_result
+    }

@@ -37,13 +37,7 @@ def chat(request, order_id):
         # Check refund status directly using Django
         message_lower = user_message.lower()
 
-        is_refund_status_question = (
-            "refund" in message_lower
-            and any(word in message_lower for word in [
-                "status", "processed", "process", "received",
-                "check", "where"
-            ])
-        )
+        is_refund_status_question = "refund" in message_lower
 
         if is_refund_status_question:
             refund_data = get_user_refund_history(request.user.id)
