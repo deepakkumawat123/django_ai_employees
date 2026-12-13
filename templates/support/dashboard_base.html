@@ -74,7 +74,15 @@
             Logged in as {{ request.user.username }}
         </span>
 
-        <a href="{% url 'logout' %}" class="nav-link mt-2">
+        
+<form method="POST" action="{% url 'logout' %}">
+    {% csrf_token %}
+    <button type="submit" class="nav-link mt-2 w-100 text-start border-0"
+            style="background: transparent; color: #ddd;">
+        🚪 Logout
+    </button>
+</form>
+
             🚪 Logout
         </a>
 
