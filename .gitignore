@@ -173,3 +173,15 @@ cython_debug/
 
 # End of https://www.toptal.com/developers/gitignore/api/django
 chroma_db/ 
+
+# AI project local files
+chroma_db/
+myenv/
+*.sqlite3
+.env
+.env.*
+!.env.example
+
+# Python cache
+__pycache__/
+*.pyc

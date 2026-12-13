@@ -1,0 +1,88 @@
+
+{% extends "support/dashboard_base.html" %}
+
+{% block content %}
+
+<div class="container-fluid">
+
+    <div class="mb-4">
+        <h2 class="fw-bold">🧠 AI Manager Dashboard</h2>
+        <p class="text-muted">
+            Review manager decisions and escalation history.
+        </p>
+    </div>
+
+    <!-- Summary Card -->
+    <div class="row g-4 mb-4">
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm p-4">
+                <h6 class="text-muted">Total Manager Decisions</h6>
+                <h2 class="fw-bold">{{ total_decisions }}</h2>
+            </div>
+        </div>
+    </div>
+
+    <!-- Manager Activity Table -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3">
+            <h5 class="mb-0">Manager Activity History</h5>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+
+                <thead class="table-light">
+                    <tr>
+                        <th>Customer</th>
+                        <th>Order</th>
+                        <th>Manager Decision / Activity</th>
+                        <th>Date</th>
+                        <th>Details</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for log in manager_logs %}
+                    <tr>
+                        <td>
+                            {{ log.conversation.user.username }}
+                        </td>
+
+                        <td>
+                            Order #{{ log.conversation.order.id }}
+                        </td>
+
+                        <td style="min-width:300px;">
+                            {{ log.message|truncatechars:150 }}
+                        </td>
+
+                        <td>
+                            {{ log.created_at|date:"d M Y, h:i A" }}
+                        </td>
+
+                        <td>
+                            <a href="{% url 'conversation_detail' log.conversation.id %}"
+                               class="btn btn-sm btn-outline-primary">
+                                View Case
+                            </a>
+                        </td>
+                    </tr>
+
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-center text-muted py-4">
+                            No manager activity found yet.
+                        </td>
+                    </tr>
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}

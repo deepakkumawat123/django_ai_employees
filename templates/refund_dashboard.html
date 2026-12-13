@@ -1,0 +1,241 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Refund Management</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+
+<body class="bg-light">
+
+<div class="container-fluid p-4">
+
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2>Refund Management</h2>
+            <p class="text-muted">
+                Manage and monitor customer refund requests.
+            </p>
+        </div>
+
+        <a href="{% url 'main_dashboard' %}" class="btn btn-dark">
+            Back to Dashboard
+        </a>
+    </div>
+
+    <!-- Django Messages -->
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-success alert-dismissible fade show" role="alert">
+                {{ message }}
+
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="alert"
+                        aria-label="Close">
+                </button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <!-- Statistics Cards -->
+    <div class="row g-3 mb-4">
+
+        <div class="col-md">
+            <div class="card p-3 shadow-sm">
+                <h6>Total Refunds</h6>
+                <h3>{{ total_refunds }}</h3>
+            </div>
+        </div>
+
+        <div class="col-md">
+            <div class="card p-3 shadow-sm">
+                <h6>Pending</h6>
+                <h3 class="text-warning">{{ pending_refunds }}</h3>
+            </div>
+        </div>
+
+        <div class="col-md">
+            <div class="card p-3 shadow-sm">
+                <h6>Approved</h6>
+                <h3 class="text-primary">{{ approved_refunds }}</h3>
+            </div>
+        </div>
+
+        <div class="col-md">
+            <div class="card p-3 shadow-sm">
+                <h6>Processing</h6>
+                <h3 class="text-info">{{ processing_refunds }}</h3>
+            </div>
+        </div>
+
+        <div class="col-md">
+            <div class="card p-3 shadow-sm">
+                <h6>Rejected</h6>
+                <h3 class="text-danger">{{ rejected_refunds }}</h3>
+            </div>
+        </div>
+
+        <div class="col-md">
+            <div class="card p-3 shadow-sm">
+                <h6>Processed</h6>
+                <h3 class="text-success">{{ processed_refunds }}</h3>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Refund History -->
+    <div class="card shadow-sm">
+        <div class="card-body">
+
+            <h5 class="mb-3">Refund Request History</h5>
+
+            <div class="table-responsive">
+
+                <table class="table table-hover align-middle">
+
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Refund ID</th>
+                            <th>Customer</th>
+                            <th>Order</th>
+                            <th>Product</th>
+                            <th>Amount</th>
+                            <th>Reason</th>
+                            <th>Status</th>
+                            <th>Request Date</th>
+                            <th>Processed Date</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for refund in refunds %}
+
+                        <tr>
+
+                            <td>#{{ refund.id }}</td>
+
+                            <td>{{ refund.user.username }}</td>
+
+                            <td>#{{ refund.order.id }}</td>
+
+                            <td>{{ refund.order.product_name }}</td>
+
+                            <td>₹{{ refund.order.amount }}</td>
+
+                            <td>{{ refund.reason }}</td>
+
+                            <!-- Status Badge -->
+                            <td>
+
+                                {% if refund.status == "pending" %}
+                                    <span class="badge bg-warning text-dark">
+                                        Pending
+                                    </span>
+
+                                {% elif refund.status == "approved" %}
+                                    <span class="badge bg-primary">
+                                        Approved
+                                    </span>
+
+                                {% elif refund.status == "processing" %}
+                                    <span class="badge bg-info text-dark">
+                                        Processing
+                                    </span>
+
+                                {% elif refund.status == "rejected" %}
+                                    <span class="badge bg-danger">
+                                        Rejected
+                                    </span>
+
+                                {% elif refund.status == "processed" %}
+                                    <span class="badge bg-success">
+                                        Processed
+                                    </span>
+                                {% endif %}
+
+                            </td>
+
+                            <!-- Request Date -->
+                            <td>
+                                {{ refund.created_at|date:"d M Y, h:i A" }}
+                            </td>
+
+                            <!-- Processed Date -->
+                            <td>
+                                {% if refund.processed_at %}
+                                    {{ refund.processed_at|date:"d M Y, h:i A" }}
+                                {% else %}
+                                    <span class="text-muted">Not processed</span>
+                                {% endif %}
+                            </td>
+
+                            <!-- Action Buttons -->
+                            <td>
+
+                                {% if refund.status == "pending" %}
+
+                                    <form method="POST"
+                                          action="{% url 'update_refund_status' refund.id %}"
+                                          class="d-flex gap-2">
+
+                                        {% csrf_token %}
+
+                                        <button type="submit"
+                                                name="status"
+                                                value="approved"
+                                                class="btn btn-success btn-sm">
+                                            Approve
+                                        </button>
+
+                                        <button type="submit"
+                                                name="status"
+                                                value="rejected"
+                                                class="btn btn-danger btn-sm">
+                                            Reject
+                                        </button>
+
+                                    </form>
+
+                                {% else %}
+
+                                    <span class="text-muted">No action</span>
+
+                                {% endif %}
+
+                            </td>
+
+                        </tr>
+
+                        {% empty %}
+
+                        <tr>
+                            <td colspan="10" class="text-center text-muted p-4">
+                                No refund requests found.
+                            </td>
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+</body>
+</html>

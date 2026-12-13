@@ -1,0 +1,128 @@
+
+{% extends "support/dashboard_base.html" %}
+
+{% block content %}
+
+<div class="container-fluid">
+
+    <div class="mb-4">
+        <h2 class="fw-bold">🛡️ AI Risk Assessment Dashboard</h2>
+        <p class="text-muted">
+            Review fraud assessments and risk activity performed by the AI Risk Agent.
+        </p>
+    </div>
+
+    <!-- Risk Summary Cards -->
+    <div class="row g-4 mb-4">
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm p-4 h-100">
+                <h6 class="text-muted">Total Risk Assessments</h6>
+                <h2 class="fw-bold">{{ total_assessments }}</h2>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm p-4 h-100">
+                <h6 class="text-muted">Low Risk Cases</h6>
+                <h2 class="fw-bold text-success">{{ low_risk }}</h2>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm p-4 h-100">
+                <h6 class="text-muted">Medium Risk Cases</h6>
+                <h2 class="fw-bold text-warning">{{ medium_risk }}</h2>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm p-4 h-100">
+                <h6 class="text-muted">High Risk Cases</h6>
+                <h2 class="fw-bold text-danger">{{ high_risk }}</h2>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm p-4 h-100">
+                <h6 class="text-muted">High-Risk Alerts</h6>
+                <h2 class="fw-bold text-danger">{{ high_risk_alerts }}</h2>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Risk Assessment History -->
+    <div class="card border-0 shadow-sm">
+
+        <div class="card-header bg-white py-3">
+            <h5 class="mb-0">Risk Assessment History</h5>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+
+                <thead class="table-light">
+                    <tr>
+                        <th>Customer</th>
+                        <th>Order</th>
+                        <th>Risk Level</th>
+                        <th>Risk Assessment Details</th>
+                        <th>Date</th>
+                        <th>Details</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for log in risk_logs %}
+                    <tr>
+                        <td>{{ log.conversation.user.username }}</td>
+
+                        <td>
+                            Order #{{ log.conversation.order.id }}
+                        </td>
+
+                        <td>
+                            {% if log.risk_level == "low" %}
+                                <span class="badge bg-success">LOW</span>
+                            {% elif log.risk_level == "medium" %}
+                                <span class="badge bg-warning text-dark">MEDIUM</span>
+                            {% elif log.risk_level == "high" %}
+                                <span class="badge bg-danger">HIGH</span>
+                            {% else %}
+                                <span class="badge bg-secondary">UNKNOWN</span>
+                            {% endif %}
+                        </td>
+
+                        <td style="min-width:300px;">
+                            {{ log.message|truncatechars:150 }}
+                        </td>
+
+                        <td>
+                            {{ log.created_at|date:"d M Y, h:i A" }}
+                        </td>
+
+                        <td>
+                            <a href="{% url 'conversation_detail' log.conversation.id %}"
+                               class="btn btn-sm btn-outline-primary">
+                                View Case
+                            </a>
+                        </td>
+                    </tr>
+
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">
+                            No risk assessment activity found yet.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}

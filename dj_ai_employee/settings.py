@@ -116,7 +116,8 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'Asia/Kolkata'
+
 
 USE_I18N = True
 
@@ -130,11 +131,18 @@ STATIC_URL = 'static/'
 
 STATIC_ROOT = os.path.join(BASE_DIR,"static")
 
-LOGIN_REDIRECT_URL = '/orders/'
+# LOGIN_REDIRECT_URL = '/orders/'
+LOGIN_REDIRECT_URL = 'main_dashboard'
 LOGOUT_REDIRECT_URL = '/login/'
 LOGIN_URL = '/login'
 
 ANTHROPIC_API_KEY=config("ANTHROPIC_API_KEY")
 ANTHROPIC_MODEL=config("ANTHROPIC_MODEL")
 
+GEMINI_API_KEY = config("GEMINI_API_KEY")
+GEMINI_MODEL = config("GEMINI_MODEL", default="gemini-2.5-flash")
+
+
 STATICFILES_STORAGE = 'whitenoise.storage.StaticFilesStorage'
+
+DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'

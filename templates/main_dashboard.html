@@ -1,0 +1,100 @@
+
+{% extends "support/dashboard_base.html" %}
+
+{% block content %}
+
+<div class="container-fluid">
+
+    <div class="mb-4">
+        <h2 class="fw-bold">AI Employee Dashboard</h2>
+        <p class="text-muted">
+            Welcome, {{ request.user.username }}!
+            Manage your CoolBreeze AC support operations.
+        </p>
+    </div>
+
+    <div class="row g-4">
+
+        <!-- Order Management -->
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm p-4 h-100">
+                <h5>📦 Order Management</h5>
+                <p class="text-muted">
+                    View and manage customer orders.
+                </p>
+                <a href="{% url 'orders_list' %}" class="btn btn-primary">
+                    View Orders
+                </a>
+            </div>
+        </div>
+
+        <!-- Customer Support -->
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm p-4 h-100">
+                <h5>💬 AI Customer Support</h5>
+                <p class="text-muted">
+                    Review customer conversations.
+                </p>
+                <a href="{% url 'support_dashboard' %}" class="btn btn-primary">
+                    View Conversations
+                </a>
+            </div>
+        </div>
+
+        <!-- AI Manager -->
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm p-4 h-100">
+                <h5>🧠 AI Manager</h5>
+                <p class="text-muted">
+                    Manager decisions and escalations.
+                </p>
+                <a href="{% url 'manager_dashboard' %}" class="btn btn-primary">
+                    View Manager Activity
+                </a>
+            </div>
+        </div>
+
+        <!-- Risk Assessment -->
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm p-4 h-100">
+                <h5>🛡️ Risk Assessment</h5>
+                <p class="text-muted">
+                    Review AI fraud assessments.
+                </p>
+                <a href="{% url 'risk_dashboard' %}" class="btn btn-primary">
+                    View Risk Activity
+                </a>
+            </div>
+        </div>
+
+        <!-- Refund Management -->
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm p-4 h-100">
+                <h5>💰 Refund Management</h5>
+                <p class="text-muted">
+                    Review and manage customer refund requests.
+                </p>
+                <a href="{% url 'refund_dashboard' %}" class="btn btn-primary">
+                    Manage Refunds
+                </a>
+            </div>
+        </div>
+
+        <!-- Administration -->
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm p-4 h-100">
+                <h5>⚙️ Administration</h5>
+                <p class="text-muted">
+                    Manage system data and users.
+                </p>
+                <a href="{% url 'admin:index' %}" class="btn btn-dark">
+                    Open Admin
+                </a>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}
