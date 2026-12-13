@@ -5,7 +5,8 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib import messages
 from django.utils import timezone
 from django.db import transaction
-
+from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth import login
 from .models import Order, RefundRequest
 from support.models import Conversation
 
@@ -195,3 +196,15 @@ def update_refund_status(request, refund_id):
             )
 
     return redirect("refund_dashboard")
+def register(request):
+    if request.method == "POST":
+        form = UserCreationForm(request.POST)
+
+        if form.is_valid():
+            user = form.save()
+            login(request, user)
+            return redirect("main_dashboard")
+    else:
+        form = UserCreationForm()
+
+    return render(request, "register.html", {"form": form})
